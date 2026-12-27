@@ -1,0 +1,694 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright (c) 2025, Barnabas Czeman <barnabas.czeman@mainlining.org>
+ * Copyright (c) 2026, Vladislav Agarkov <lavacat@disroot.org>
+ */
+/dts-v1/;
+
+#include <dt-bindings/arm/qcom,ids.h>
+#include <dt-bindings/gpio/gpio.h>
+#include "sdm439.dtsi"
+#include "pm8953.dtsi"
+#include "pmi632.dtsi"
+#include "msm8937-qdsp6.dtsi"
+
+/delete-node/ &qseecom_mem;
+
+/ {
+	model = "Xiaomi Redmi 8 (olive)";
+	compatible = "xiaomi,olive", "qcom,sdm439";
+	chassis-type = "handset";
+
+	qcom,msm-id = <QCOM_ID_SDM439 0>;
+	qcom,board-id = <QCOM_BOARD_ID_QRD 8>;
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		stdout-path = "framebuffer0";
+
+		framebuffer0: framebuffer@90001000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0x90001000 0x0 (720 * 1520 * 3)>;
+			width = <720>;
+			height = <1520>;
+			stride = <(720 * 3)>;
+			format = "r8g8b8";
+
+			clocks = <&gcc GCC_MDSS_AHB_CLK>,
+				 <&gcc GCC_MDSS_AXI_CLK>,
+				 <&gcc GCC_MDSS_VSYNC_CLK>,
+				 <&gcc GCC_MDSS_MDP_CLK>,
+				 <&gcc GCC_MDSS_BYTE0_CLK>,
+				 <&gcc GCC_MDSS_PCLK0_CLK>,
+				 <&gcc GCC_MDSS_ESC0_CLK>;
+			power-domains = <&gcc MDSS_GDSC>;
+		};
+	};
+
+	usb_vbus: extcon-usb-dummy {
+		compatible = "linux,extcon-usb-dummy";
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		pinctrl-0 = <&gpio_keys_default>;
+		pinctrl-names = "default";
+
+		key-volup {
+			label = "Volume Up";
+			linux,code = <KEY_VOLUMEUP>;
+			gpios = <&tlmm 91 GPIO_ACTIVE_LOW>;
+			debounce-interval = <15>;
+		};
+	};
+
+	reserved-memory {
+		qseecom_mem: qseecom@84a00000 {
+			reg = <0x0 0x84a00000 0x0 0x1900000>;
+			no-map;
+		};
+
+		framebuffer_mem: memory@90001000 {
+			reg = <0x0 0x90001000 0x0 (720 * 1520 * 3)>;
+			no-map;
+		};
+
+		zap_shader_region: gpu@8f600000 {
+			compatible = "shared-dma-pool";
+			reg = <0x0 0x8f600000 0x0 0x2000>;
+			no-map;
+		};
+	};
+
+	vph_pwr: vph-pwr-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+&adsp {
+	status = "okay";
+};
+
+&adsp_mem {
+	size = <0x0 0x1800000>;
+	status = "okay";
+};
+
+&blsp1_uart2 {
+	status = "okay";
+};
+
+&blsp1_spi3 {
+	status = "disabled";
+
+	/* ilitek,ili9881h@0 */
+	/* novatek,nt36525b@1 */
+	/* focaltech,ft8006s@2 */
+};
+
+&blsp2_spi2 {
+	status = "okay";
+
+	irled@0 {
+		compatible = "ir-spi-led";
+		reg = <0>;
+		irda_regulator-supply = <&pm8953_l8>;
+		spi-max-frequency = <19200000>;
+	};
+};
+
+&blsp2_i2c1 {
+	status = "disabled";
+	
+	lm3697@36 {
+		compatible = "ti,lm3697";
+		reg = <0x36>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		enable-gpios = <&pm8953_gpios 4 GPIO_ACTIVE_HIGH>;
+		status = "disabled";
+
+		lm3697_leds: led@0 {
+			reg = <0>;
+			led-sources = <0 1 2>;
+			ti,brightness-resolution = <255>;
+			ramp-up-us = <200000>;
+			ramp-down-us = <200000>;
+			label = "white:backlight";
+			linux,default-trigger = "backlight";
+		};
+	};
+
+	/* ktd3137@36 */
+};
+
+&pmi632_vib {
+	qcom,max-level-mv = <2800>;
+	status = "okay";
+};
+
+&pm8953_resin {
+	linux,code = <KEY_VOLUMEDOWN>;
+	status = "okay";
+};
+
+&rpm_requests {
+	regulators {
+		compatible = "qcom,rpm-pm8953-regulators";
+
+		vdd_s1-supply = <&vph_pwr>;
+		vdd_s2-supply = <&vph_pwr>;
+		vdd_s3-supply = <&vph_pwr>;
+		vdd_s4-supply = <&vph_pwr>;
+		vdd_s5-supply = <&vph_pwr>;
+		vdd_s6-supply = <&vph_pwr>;
+		vdd_s7-supply = <&vph_pwr>;
+		vdd_l1-supply = <&pm8953_s3>;
+		vdd_l2_l3-supply = <&pm8953_s3>;
+		vdd_l4_l5_l6_l7_l16_l19-supply = <&pm8953_s4>;
+		vdd_l8_l11_l12_l13_l14_l15-supply = <&vph_pwr>;
+		vdd_l9_l10_l17_l18_l22-supply = <&vph_pwr>;
+		vdd_l23-supply = <&pm8953_s3>;
+
+		pm8953_s3: s3 {
+			regulator-min-microvolt = <856000>;
+			regulator-max-microvolt = <1280000>;
+		};
+
+		pm8953_s4: s4 {
+			regulator-min-microvolt = <1900000>;
+			regulator-max-microvolt = <2040000>;
+		};
+
+		pm8953_s5: s5 {
+			regulator-min-microvolt = <490000>;
+			regulator-max-microvolt = <980000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+
+		pm8953_l1: l1 {
+			regulator-min-microvolt = <968000>;
+			regulator-max-microvolt = <1152000>;
+		};
+
+		pm8953_l2: l2 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+		};
+
+		pm8953_l3: l3 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+
+		pm8953_l4: l4 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		pm8953_l5: l5 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		pm8953_l6: l6 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+		};
+
+		pm8953_l7: l7 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		pm8953_l8: l8 {
+			regulator-name = "irda_regulator";
+			regulator-min-microvolt = <2900000>;
+			regulator-max-microvolt = <2900000>;
+		};
+
+		pm8953_l9: l9 {
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		pm8953_l10: l10 {
+			regulator-min-microvolt = <2948000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		pm8953_l11: l11 {
+			regulator-min-microvolt = <2700000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		pm8953_l12: l12 {
+			regulator-min-microvolt = <1648000>;
+			regulator-max-microvolt = <1800000>;
+			// regulator-max-microvolt = <3100000>;
+		};
+
+		pm8953_l13: l13 {
+			regulator-min-microvolt = <3050000>;
+			regulator-max-microvolt = <3100000>;
+		};
+
+		pm8953_l14: l14 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3052000>;
+		};
+
+		pm8953_l15: l15 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3052000>;
+		};
+
+		pm8953_l16: l16 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		pm8953_l17: l17 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2900000>;
+		};
+
+		pm8953_l19: l19 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1350000>;
+		};
+
+		pm8953_l22: l22 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2900000>;
+		};
+
+		pm8953_l23: l23 {
+			regulator-min-microvolt = <800000>;
+			regulator-max-microvolt = <1000000>;
+		};
+	};
+};
+
+&sdhc_1 {
+	vmmc-supply = <&pm8953_l8>;
+	vqmmc-supply = <&pm8953_l5>;
+	status = "okay";
+};
+
+&sdhc_2 {
+	cd-gpios = <&tlmm 67 GPIO_ACTIVE_HIGH>;
+	vmmc-supply = <&pm8953_l11>;
+	vqmmc-supply = <&pm8953_l12>;
+	pinctrl-0 = <&sdc2_default &sdc2_cd_default>;
+	pinctrl-1 = <&sdc2_sleep &sdc2_cd_default>;
+	pinctrl-names = "default", "sleep";
+	status = "okay";
+};
+
+&sleep_clk {
+	clock-frequency = <32768>;
+};
+
+&tlmm {
+	gpio-reserved-ranges = <0 4>;
+
+	gpio_keys_default: gpio-keys-default-state {
+		pins = "gpio91";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	sdc2_cd_default: sdc2-cd-default-state {
+		pins = "gpio67";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+};
+
+&venus {
+	status = "okay";
+};
+
+&venus_mem {
+	status = "okay";
+};
+
+&usb {
+	dr_mode = "peripheral";
+	extcon = <&usb_vbus>;
+	status = "okay";
+};
+
+&usb_hs_phy {
+	vdd-supply = <&pm8953_l23>;
+	vdda1p8-supply = <&pm8953_l7>;
+	vdda3p3-supply = <&pm8953_l13>;
+	status = "okay";
+};
+
+&wcnss {
+	vddpx-supply = <&pm8953_l5>;
+	status = "okay";
+};
+
+&wcnss_iris {
+	compatible = "qcom,wcn3620";
+	vddxo-supply = <&pm8953_l7>;
+	vddrfa-supply = <&pm8953_l19>;
+	vddpa-supply = <&pm8953_l9>;
+	vdddig-supply = <&pm8953_l5>;
+};
+
+&wcnss_mem {
+	status = "okay";
+};
+
+&xo_board {
+	clock-frequency = <19200000>;
+};
+
+&blsp1_spi3 {
+	status = "okay";
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
+
+	touchscreen@0 {
+		compatible = "novatek,nt36xxx-spi";
+		reg = <0>;
+		spi-max-frequency = <9600000>;
+		reset-gpios = <&tlmm 64 GPIO_ACTIVE_LOW>;
+		irq-gpios = <&tlmm 65 GPIO_ACTIVE_HIGH>;
+		interrupts-extended = <&tlmm 65 IRQ_TYPE_EDGE_RISING>;
+		vdd-supply = <&pm8953_l17>;
+		vio-supply = <&pm8953_l6>;
+		firmware-name = "novatek_ts_fw.bin";
+		touchscreen-size-x = <720>;
+		touchscreen-size-y = <1520>;
+	};
+};
+
+&gpu {
+	status = "okay";
+
+	zap-shader {
+		memory-region = <&zap_shader_region>;
+		firmware-name = "qcom/a506_zap.mdt";
+	};
+};
+
+&pmi632_flash {
+	status = "okay";
+
+	led-0 {
+		function = "flash";
+		color = <0>;
+		led-sources = <1>;
+		led-max-microamp = <300000>;
+		flash-max-microamp = <1500000>;
+		flash-max-timeout-us = <1280000>;
+	};
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&pm8953_l2>;
+	vddio-supply = <&pm8953_l6>;
+	status = "okay";
+
+	panel@0 {
+		compatible = "xiaomi,olive-nt36525b";
+		reg = <0>;
+		reset-gpios = <&tlmm 60 GPIO_ACTIVE_LOW>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in>;
+};
+
+&mdss_dsi0_phy {
+	vddio-supply = <&pm8953_l6>;
+	status = "okay";
+};
+
+&apr {
+	status = "okay";
+};
+
+&lpass_codec {
+	status = "okay";
+};
+
+&wcd_codec {
+	qcom,hphl-jack-type-normally-open;
+	qcom,micbias1-ext-cap;
+	qcom,mbhc-vthreshold-low = <75 225 450 500 500>;
+	qcom,mbhc-vthreshold-high = <75 225 450 500 500>;
+	vdd-cdc-io-supply = <&pm8953_l5>;
+	vdd-cdc-tx-rx-cx-supply = <&pm8953_s4>;
+	vdd-micbias-supply = <&pm8953_l13>;
+	status = "okay";
+};
+
+&sound {
+	model = "xiaomi-olive";
+	aux-devs = <&speaker_amp>;
+	widgets =
+		"Speaker", "Speaker",
+		"Headphone", "Headphones";
+	pin-switches = "Speaker", "Headphones";
+	audio-routing =
+		"Speaker", "Speaker Amp OUT",
+		"Speaker Amp IN", "LINEOUT",
+		"Headphones", "HPHL",
+		"Headphones", "HPHR",
+		"AMIC1", "MIC BIAS External1",
+		"AMIC2", "MIC BIAS Internal2",
+		"AMIC3", "MIC BIAS External1",
+		"MM_DL1", "MultiMedia1 Playback",
+		"MM_DL3", "MultiMedia3 Playback",
+		"MM_DL4", "MultiMedia4 Playback",
+		"MultiMedia2 Capture", "MM_UL2";
+	status = "okay";
+};
+&blsp1_i2c2 {
+	status = "okay";
+
+	speaker_amp: amplifier@58 {
+		compatible = "awinic,aw87519";
+		reg = <0x58>;
+		reset-gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
+		sound-name-prefix = "Speaker Amp";
+	};
+};
+
+/ {
+	olive_battery: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion-polymer";
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4400000>;
+		charge-full-design-microamp-hours = <4968000>;
+		constant-charge-current-max-microamp = <3000000>;
+		constant-charge-voltage-max-microvolt = <4400000>;
+		charge-term-current-microamp = <200000>;
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 =
+			<4379400 100>, <4353100 98>, <4327500 96>, <4302700 94>,
+			<4278500 92>, <4254600 90>, <4231100 88>, <4208100 86>,
+			<4185600 84>, <4163700 82>, <4142600 80>, <4123100 78>,
+			<4103400 76>, <4081000 74>, <4056600 72>, <4034000 70>,
+			<4013300 68>, <3994800 66>, <3980500 64>, <3969100 62>,
+			<3955200 60>, <3934700 58>, <3912700 56>, <3894800 54>,
+			<3878700 52>, <3866400 50>, <3857600 48>, <3850300 46>,
+			<3842800 44>, <3835600 42>, <3829300 40>, <3823700 38>,
+			<3818800 36>, <3814500 34>, <3810800 32>, <3807100 30>,
+			<3803600 28>, <3799800 26>, <3794000 24>, <3785200 22>,
+			<3774900 20>, <3763400 18>, <3750100 16>, <3733600 14>,
+			<3718900 12>, <3709100 10>, <3706600 9>, <3704400 8>,
+			<3702600 7>, <3697000 6>, <3669600 5>, <3625300 4>,
+			<3567300 3>, <3487500 2>, <3361900 1>, <3000000 0>;
+	};
+};
+
+&cci {
+	status = "okay";
+};
+
+&camss {
+	compatible = "qcom,sdm439-camss";
+	vdda-supply = <&pm8953_l2>;
+	status = "okay";
+};
+
+/ {
+	cam_vana_reg: regulator-cam-vana {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vana_en";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&tlmm 35 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+		regulator-boot-on;
+		vin-supply = <&pm8953_l22>;
+	};
+};
+
+
+
+&cci_i2c1 {
+	camera_front: ov8856@36 {
+		compatible = "ovti,ov8856";
+		reg = <0x36>;
+		orientation = <0>;
+		rotation = <90>;
+		clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
+		clock-names = "xvclk";
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
+		assigned-clock-rates = <19200000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&camss_mclk2_default>;
+		reset-gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
+		dovdd-supply = <&pm8953_l6>;
+		lens-focus = <&rear_vcm>;
+		avdd-supply = <&cam_vana_reg>;
+		dvdd-supply = <&pm8953_l3>;
+		status = "okay";
+
+		port {
+			ov8856_ep: endpoint {
+				link-frequencies = /bits/ 64 <720000000 360000000>;
+				data-lanes = <1 2>;
+				remote-endpoint = <&csiphy1_ep>;
+			};
+		};
+	};
+};
+
+&camss {
+	ports {
+		port@1 {
+			reg = <1>;
+			csiphy1_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1>;
+				remote-endpoint = <&ov8856_ep>;
+			};
+		};
+	};
+};
+
+&cci_i2c0 {
+	rear_vcm: dw9807@e {
+		compatible = "dongwoon,dw9807-vcm";
+		reg = <0x0e>;
+	};
+
+	camera_rear: imx486@10 {
+		compatible = "sony,imx486";
+		reg = <0x10>;
+		orientation = <1>;
+		rotation = <270>;
+		clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
+		assigned-clock-rates = <24000000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&camss_mclk0_default>;
+		reset-gpios = <&tlmm 36 GPIO_ACTIVE_LOW>;
+		avdd-supply = <&cam_vana_reg>;
+		dvdd-supply = <&pm8953_l3>;
+		dovdd-supply = <&pm8953_l6>;
+		status = "okay";
+
+		port {
+			imx486_ep: endpoint {
+				link-frequencies = /bits/ 64 <252000000 498000000>;
+				data-lanes = <1 2 3 4>;
+				remote-endpoint = <&csiphy0_ep>;
+			};
+		};
+	};
+};
+
+&camss {
+	ports {
+		port@0 {
+			reg = <0>;
+			csiphy0_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&imx486_ep>;
+			};
+		};
+	};
+};
+
+&pmi632_charger {
+	monitored-battery = <&olive_battery>;
+	qcom,connector-internal-pull-kohm = <100>;
+	qcom,auto-recharge-microvolt = <4300000>;
+	qcom,jeita-hard-thresholds = <0x58cd 0x20b8>;
+	qcom,jeita-soft-thresholds = <0x4621 0x20b8>;
+	qcom,jeita-soft-fcc-microamp = <1950000 2450000>;
+	qcom,thermal-mitigation = <3000000 2500000 2000000 1500000 1000000 500000>;
+	status = "okay";
+};
+
+&pmi632_vbus {
+	regulator-min-microamp = <500000>;
+	regulator-max-microamp = <1000000>;
+	status = "okay";
+};
+
+&cluster_pd {
+	power-domains = <&system_pd>;
+};
+
+&cluster_pd0 {
+	power-domains = <&system_pd>;
+};
+
+&{/cpus/domain-idle-states} {
+	system_sleep_0: system-power-collapse {
+		compatible = "domain-idle-state";
+		arm,psci-suspend-param = <0x42000353>;
+		entry-latency-us = <1500>;
+		exit-latency-us = <10800>;
+		min-residency-us = <30000>;
+	};
+};
+
+&{/psci} {
+	system_pd: power-domain-system {
+		#power-domain-cells = <0>;
+		power-domains = <&mpm>;
+		domain-idle-states = <&system_sleep_0>;
+	};
+};

@@ -1,0 +1,52 @@
+name: Build Redmi 8 (olive) Mainline Kernel
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install ARM64 cross-compilation toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu \
+            bc bison flex libssl-dev libelf-dev \
+            device-tree-compiler cpio kmod xz-utils python3
+
+      - name: Configure kernel (xiaomi_olive_defconfig)
+        run: |
+          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- xiaomi_olive_defconfig
+
+      - name: Compile Image.gz, DTB, and modules
+        run: |
+          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) \
+            Image.gz qcom/sdm439-xiaomi-olive.dtb modules
+
+      - name: Package artifacts
+        run: |
+          mkdir -p dist
+          cp out/arch/arm64/boot/Image.gz dist/Image.gz
+          cp out/arch/arm64/boot/dts/qcom/sdm439-xiaomi-olive.dtb dist/sdm439-xiaomi-olive.dtb
+          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            INSTALL_MOD_PATH=$(pwd)/mod_install INSTALL_MOD_STRIP=1 modules_install
+          tar -C mod_install -cJf dist/modules.tar.xz lib/modules
+          sha256sum dist/* > dist/SHA256SUMS.txt
+          ls -lh dist/
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaomi-olive-mainline-7.1.3
+          path: dist/
